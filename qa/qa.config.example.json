@@ -1,0 +1,21 @@
+{
+  "_comment": "Copy to qa.config.json or point QA_CONFIG at another file. All paths are relative to the directory you run the command from, unless absolute. SITE_ORIGIN overrides siteOrigin; QA_SITE_DIR overrides siteDir.",
+  "siteDir": "./dist",
+  "siteOrigin": "https://example.com",
+  "defaultLocale": "en",
+  "locales": {
+    "en": "en",
+    "zh": "zh-CN",
+    "ja": "ja"
+  },
+  "localePathStyle": "prefix",
+  "xDefault": "en",
+  "englishOnlyRoutes": [],
+  "ignoreFiles": ["404.html"],
+  "sitemap": "sitemap.xml",
+  "i18nDir": "./i18n",
+  "sourceLocale": "en",
+  "assetsDir": "./dist/assets",
+  "requiredMeta": ["description"],
+  "checkOpenGraph": true
+}

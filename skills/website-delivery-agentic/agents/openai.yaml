@@ -1,0 +1,4 @@
+interface:
+  display_name: "网站搭建总流程"
+  short_description: "从品牌资料到多语言上线，按验证证据与授权逐步完成网站交付"
+  default_prompt: "使用 $website-delivery-agentic 接手当前网站，检查真实状态并完成本次授权范围内的建站工作。"

@@ -1,0 +1,4 @@
+interface:
+  display_name: "网站需求与事实"
+  short_description: "整理网站目标、商业事实、素材来源与范围，形成可执行的建站输入"
+  default_prompt: "使用 $site-project-intake 整理这个网站的目标、事实、素材和验收标准。"

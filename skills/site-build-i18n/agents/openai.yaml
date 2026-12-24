@@ -1,0 +1,4 @@
+interface:
+  display_name: "网站构建与多语言"
+  short_description: "维护源码、路由、字典、字体和资源版本，保证网站能够重复构建"
+  default_prompt: "使用 $site-build-i18n 完成网站实现与多语言检查，并验证完整构建链。"

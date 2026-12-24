@@ -1,0 +1,16 @@
+# workflow state and QA output
+.website-workflow/
+qa-output/
+qa/reports/
+
+# local config and secrets
+.env
+.env.*
+qa/qa.config.local.json
+*.local.json
+
+# tooling
+node_modules/
+__pycache__/
+*.pyc
+.DS_Store

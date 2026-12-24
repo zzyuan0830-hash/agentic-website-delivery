@@ -1,0 +1,4 @@
+interface:
+  display_name: "本机询盘与账户"
+  short_description: "实现浏览器内的询盘草稿与可选账户，明确本机存储和发送边界"
+  default_prompt: "使用 $site-local-inquiry 完成本机询盘草稿，并验证正常和失败状态。"

@@ -1,0 +1,4 @@
+interface:
+  display_name: "品牌与网站界面"
+  short_description: "保留品牌资产与已确认方向，完成响应式页面、组件和浏览器图标"
+  default_prompt: "使用 $site-brand-ui 依据当前品牌资料完成可审阅的网站界面改版。"

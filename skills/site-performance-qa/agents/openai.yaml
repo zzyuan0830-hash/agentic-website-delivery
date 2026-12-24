@@ -1,0 +1,4 @@
+interface:
+  display_name: "网站性能与验收"
+  short_description: "绑定实际版本保留全部性能样本，按证据诊断并区分各类验收结果"
+  default_prompt: "使用 $site-performance-qa 测量当前版本性能，保留所有结果并判断是否达标。"

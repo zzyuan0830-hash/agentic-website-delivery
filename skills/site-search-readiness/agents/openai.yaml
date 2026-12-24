@@ -1,0 +1,4 @@
+interface:
+  display_name: "搜索与 AI 可读性"
+  short_description: "核对规范地址、元数据、索引与抓取状态，区分配置和真实平台证据"
+  default_prompt: "使用 $site-search-readiness 检查当前网站的搜索和 AI 阅读准备情况。"
