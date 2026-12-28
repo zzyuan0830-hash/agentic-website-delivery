@@ -47,7 +47,7 @@ node examples/fieldfold/build.mjs
 node examples/fieldfold/demo.mjs
 ```
 
-Edit [the template](build.mjs), [local artwork](src/notebook.svg), [styles](src/paper.css) or [interaction](src/cover.js) at the source. The small whitespace compactor is specific to these assets. Review a fresh rendering after editing them. Keep `{colour}` in each `colourAlt` translation. Refresh previews when the design changes.
+Edit [the template](build.mjs), [local artwork](src/notebook.svg), [styles](src/paper.css) or [interaction](src/cover.js) at the source. The template reads the colour fragment before painting the notebook and embeds the picker so a delayed script cannot briefly show the default cover. It compacts only the example stylesheet. Review a fresh rendering after editing them. Keep `{colour}` in each `colourAlt` translation. Refresh previews when the design changes.
 
 ## 4. Hand it off · 分给不同助手
 

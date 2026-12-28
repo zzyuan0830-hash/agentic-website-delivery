@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
 
 const source = fileURLToPath(new URL('../examples/fieldfold/', import.meta.url));
 
@@ -55,4 +56,18 @@ test('an edited dictionary needs a rebuild and renders as text in HTML and JSON-
   assert.ok(html.includes('<title>Ink &amp; paper &lt;/script&gt; &quot;A6&quot;</title>'));
   const [, data] = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
   assert.equal(JSON.parse(data).name, en.title);
+});
+
+test('both languages set the requested cover before the notebook can paint', () => {
+  for (const name of ['index.html', 'zh/index.html']) {
+    const html = readFileSync(join(source, 'site', name), 'utf8');
+    const init = html.match(/<body[^>]*>\s*<script>([^<]+)<\/script>/);
+    assert.ok(init && init.index < html.indexOf('<figure>'), 'Seed the cover before rendering');
+    assert.doesNotMatch(html, /<script\b[^>]*\bsrc=/i);
+    for (const [hash, index] of [['#fern', 0], ['#tide', 1], ['#ember', 2], ['#unknown', 0], ['', 0]]) {
+      const body = { dataset: {} };
+      runInNewContext(init[1], { document: { body }, location: { hash } }, { timeout: 500 });
+      assert.equal(Number(body.dataset.colour), index);
+    }
+  }
 });

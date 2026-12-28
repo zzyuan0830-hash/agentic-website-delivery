@@ -9,6 +9,9 @@ const read = file => readFileSync(join(root, file), 'utf8').replace(/\r\n/g, '\n
 const { siteOrigin: origin } = JSON.parse(read('qa.config.json'));
 const verify = process.argv.includes('--check');
 const colours = ['fern', 'tide', 'ember'];
+const picker = read('src/cover.js').trim();
+assert.ok(!/<\/script/i.test(picker), 'The inline picker must not close its script element');
+const mark = 'M1 7L14 2V31L1 36ZM16 2L28 8V37L16 31ZM30 8L43 2V31L30 37Z';
 const pages = [
   { id: 'en', lang: 'en', route: '/', label: 'EN' },
   { id: 'zh', lang: 'zh-CN', route: '/zh/', label: '中文' },
@@ -79,13 +82,14 @@ for (const page of pages) {
 <link rel="canonical" href="${url}">
 ${alternateLinks('link')}
 <link rel="stylesheet" href="${prefix}assets/paper.css">
+<link rel="icon" href="${prefix}assets/mark.svg" type="image/svg+xml">
 <script type="application/ld+json">${jsonLd}</script>
-<script defer src="${prefix}assets/cover.js"></script>
 </head>
 <body data-colour="0">
+<script>document.body.dataset.colour = Math.max(0, ${JSON.stringify(colours)}.indexOf(location.hash.slice(1)));</script>
 <div class="shell">
 <header>
-  <div class="mark"><svg aria-hidden="true" viewBox="0 0 44 40"><path fill="currentColor" d="M1 7L14 2V31L1 36ZM16 2L28 8V37L16 31ZM30 8L43 2V31L30 37Z"/></svg>Fieldfold</div>
+  <div class="mark"><svg aria-hidden="true" viewBox="0 0 44 40"><path fill="currentColor" d="${mark}"/></svg>Fieldfold</div>
   <div class="series">${escape(t.edition)}<span></span><b>01</b></div>
   <nav aria-label="${escape(t.langs)}">${nav}</nav>
 </header>
@@ -114,15 +118,16 @@ ${details}
 </main>
 <footer><span>${escape(t.foot)}</span><span>FIELDFOLD &nbsp; / &nbsp; 01</span></footer>
 </div>
+<script>
+${picker}
+</script>
 </body>
 </html>`);
 }
 
-// These example sources contain only complete, whitespace-independent lines.
-for (const asset of ['cover.js', 'paper.css']) {
-  const compact = read('src/' + asset).split('\n').map(line => line.trim()).filter(Boolean).join('');
-  emit('assets/' + asset, compact);
-}
+// Every line in this stylesheet is a complete rule or a media block boundary.
+emit('assets/paper.css', read('src/paper.css').split('\n').map(line => line.trim()).join(''));
+emit('assets/mark.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 40"><path fill="#1c352d" d="${mark}"/></svg>`);
 emit('robots.txt', `User-agent: *\nDisallow: /\nSitemap: ${origin}/sitemap.xml`);
 const entries = pages.map(p => `<url>
 <loc>${origin}${p.route}</loc>

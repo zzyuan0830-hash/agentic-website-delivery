@@ -14,10 +14,11 @@
 <link rel="alternate" hreflang="zh-CN" href="https://fieldfold.example/zh/"/>
 <link rel="alternate" hreflang="x-default" href="https://fieldfold.example/"/>
 <link rel="stylesheet" href="../assets/paper.css">
+<link rel="icon" href="../assets/mark.svg" type="image/svg+xml">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"口袋图志 · A6 随身本 | Fieldfold 折野","inLanguage":"zh-CN","description":"三种从自然取色的随身本。切换封面和语言，体验虚构文具品牌的离线样站。","url":"https://fieldfold.example/zh/"}</script>
-<script defer src="../assets/cover.js"></script>
 </head>
 <body data-colour="0">
+<script>document.body.dataset.colour = Math.max(0, ["fern","tide","ember"].indexOf(location.hash.slice(1)));</script>
 <div class="shell">
 <header>
   <div class="mark"><svg aria-hidden="true" viewBox="0 0 44 40"><path fill="currentColor" d="M1 7L14 2V31L1 36ZM16 2L28 8V37L16 31ZM30 8L43 2V31L30 37Z"/></svg>Fieldfold</div>
@@ -100,5 +101,27 @@
 </main>
 <footer><span>虚构文具品牌 · 离线演示</span><span>FIELDFOLD &nbsp; / &nbsp; 01</span></footer>
 </div>
+<script>
+const buttons = [...document.querySelectorAll('button[data-option]')];
+const languageLinks = document.querySelectorAll('nav a');
+const art = document.querySelector('#art-label');
+const description = art.dataset.description;
+
+function choose(button) {
+  const index = buttons.indexOf(button);
+  const name = button.getAttribute('aria-label');
+  document.body.dataset.colour = index;
+  document.querySelector('#chosen').textContent = name;
+  document.querySelector('#index').textContent = '0' + (index + 1) + ' / 03';
+  art.textContent = description.replace('{colour}', () => name);
+  for (const other of buttons) other.setAttribute('aria-pressed', String(button === other));
+  for (const link of languageLinks) link.hash = button.dataset.option;
+}
+
+for (const button of buttons) button.addEventListener('click', () => choose(button));
+const selected = buttons[Number(document.body.dataset.colour)];
+choose(selected || buttons[0]);
+document.documentElement.classList.add('interactive');
+</script>
 </body>
 </html>
