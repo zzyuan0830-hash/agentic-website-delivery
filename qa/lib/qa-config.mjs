@@ -18,9 +18,10 @@ export function loadConfig() {
     throw new Error(`QA config not found: ${file}`);
   }
   const locales = raw.locales && typeof raw.locales === 'object' ? raw.locales : { en: 'en' };
+  const siteDir = path.resolve(process.env.QA_SITE_DIR || argValue('site') || raw.siteDir || './dist');
   const cfg = {
     configFile: fs.existsSync(file) ? file : null,
-    siteDir: path.resolve(process.env.QA_SITE_DIR || argValue('site') || raw.siteDir || './dist'),
+    siteDir,
     siteOrigin: String(process.env.SITE_ORIGIN || raw.siteOrigin || 'https://example.com').replace(/\/+$/, ''),
     defaultLocale: raw.defaultLocale || Object.keys(locales)[0],
     locales,
@@ -31,7 +32,7 @@ export function loadConfig() {
     sitemap: raw.sitemap || 'sitemap.xml',
     i18nDir: path.resolve(raw.i18nDir || './i18n'),
     sourceLocale: raw.sourceLocale || raw.defaultLocale || 'en',
-    assetsDir: path.resolve(raw.assetsDir || path.join(raw.siteDir || './dist', 'assets')),
+    assetsDir: raw.assetsDir ? path.resolve(raw.assetsDir) : path.join(siteDir, 'assets'),
     requiredMeta: raw.requiredMeta || ['description'],
     checkOpenGraph: raw.checkOpenGraph !== false,
   };
@@ -45,6 +46,16 @@ export function walk(dir) {
     const full = path.join(dir, entry.name);
     return entry.isDirectory() ? walk(full) : [full];
   });
+}
+
+// All page-level checks use the same relative paths and exclusions.
+export function* htmlPages(cfg) {
+  const ignore = new Set(cfg.ignoreFiles);
+  for (const file of walk(cfg.siteDir).sort()) {
+    if (!file.endsWith('.html')) continue;
+    const rel = path.relative(cfg.siteDir, file).split(path.sep).join('/');
+    if (!ignore.has(rel) && !ignore.has(path.basename(file))) yield { file, rel };
+  }
 }
 
 // Map a built HTML file (relative, posix) to { locale, route }.

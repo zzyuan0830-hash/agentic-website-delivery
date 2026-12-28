@@ -15,7 +15,6 @@
   "sitemap": "sitemap.xml",
   "i18nDir": "./i18n",
   "sourceLocale": "en",
-  "assetsDir": "./dist/assets",
   "requiredMeta": ["description"],
   "checkOpenGraph": true
 }

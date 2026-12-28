@@ -52,7 +52,7 @@ for (const m of xml.matchAll(/<url\b[^>]*>([\s\S]*?)<\/url>/gi)) {
   for (const [tag] of body.matchAll(/<xhtml:link\b[^>]*>/gi)) {
     if (attr(tag, 'rel') !== 'alternate' || !attr(tag, 'hreflang') || !attr(tag, 'href')) issues.push(`${label}: xhtml:link needs rel="alternate", hreflang and href`);
   }
-  if (pageUrls.size && !pageUrls.has(loc)) issues.push(`${label}: no built HTML page for ${loc}`);
+  if (!pageUrls.has(loc)) issues.push(`${label}: no built HTML page for ${loc}`);
 }
 if (!count) issues.push('sitemap has no url entries');
 

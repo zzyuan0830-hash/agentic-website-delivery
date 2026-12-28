@@ -5,6 +5,14 @@ description: Measure website performance and diagnose response or download varia
 
 # Site Performance and QA
 
+## 交接已有静态构建
+
+若项目包含本仓库的 `qa/` 工具，先在目标项目的工作目录核对实际构建根、配置文件、语言和当前版本，再运行 `node qa/run-all.mjs --summary-json`。工具放在外部时用脚本的实际路径。各配置路径以执行命令的工作目录为准。检查失败时去掉 `--summary-json` 查看定位信息。
+
+记录 `status`、`reportOnly`、`exitCode` 和每项 `checks`。缺少构建或必需项被跳过时，先补齐输入。只生成报告时即使进程退出码为 0，也可能有失败项。逐项说明可选检查被跳过的原因。将结果与当前版本、站点目录和受测语言一同保存在本机交接记录里。
+
+## 功能与性能复核
+
 先绑定受测 URL、语言、资源版本和部署，再谈分数。新发布后旧版评分只作历史比较。
 
 1. 读取用户的目标和实际工具能力。区分只测量、诊断、优化或验收；不能因目标未达就无边界改造。现成项目 QA 和性能工具优先复用。

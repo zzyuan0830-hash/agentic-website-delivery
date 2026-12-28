@@ -8,19 +8,15 @@
 // Node standard library only. No network access.
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadConfig, walk, locate, attr } from './lib/qa-config.mjs';
+import { loadConfig, htmlPages, locate, attr } from './lib/qa-config.mjs';
 
 const cfg = loadConfig();
 const issues = [];
 const add = (level, page, msg) => issues.push({ level, page, msg });
 if (!fs.existsSync(cfg.siteDir)) { console.error(`site directory not found: ${cfg.siteDir}`); process.exit(2); }
-const ignore = new Set(cfg.ignoreFiles);
 const titles = new Map();
 let pages = 0;
-for (const file of walk(cfg.siteDir).sort()) {
-  if (!file.endsWith('.html')) continue;
-  const rel = path.relative(cfg.siteDir, file).split(path.sep).join('/');
-  if (ignore.has(rel) || ignore.has(path.basename(rel))) continue;
+for (const { file, rel } of htmlPages(cfg)) {
   pages++;
   const html = fs.readFileSync(file, 'utf8');
   const { locale } = locate(rel, cfg);
