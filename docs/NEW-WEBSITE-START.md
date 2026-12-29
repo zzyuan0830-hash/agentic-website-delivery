@@ -6,6 +6,8 @@
 
 使用前补齐下方任务输入，提供技能包的实际可访问路径。技能来源是本仓库的 [`skills/`](../skills/)，总入口是 [website-delivery-agentic](../skills/website-delivery-agentic/SKILL.md)。可选的站点检查工具在 [`qa/`](../qa/README.md)，不用它也可以完成流程。
 
+发布前可用仓库内的多语言 SEO 与 GEO 门禁检查构建产物：`node gate/release-gate.mjs --site=<build> --config=qa.config.json`。缺少构建目录时该门禁失败，不会跳过。详见 [RELEASE-GATE.md](RELEASE-GATE.md)。
+
 新站源码、输出和任务记录放在另行指定的独立目录。目标机器不能访问技能包路径时，先明确技能包获取方式；不要假定复制文件就完成安装或认证，也不要未经授权上传至其他平台。
 
 新站沿用“开发、自测、独立审阅、项目负责人授权、执行与回读”的协作方式。开发方由本次任务指定，审阅方使用独立会话；其他项目的专属规则仅作参考，不能把其站点事实作为新站约束。

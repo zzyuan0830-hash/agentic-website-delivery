@@ -1,99 +1,140 @@
-# Agentic Website Delivery · AI 驱动的网站设计与交付流程
+# Agentic Website Delivery
 
-**English:** An agent-driven workflow for designing, building and delivering websites: from project facts and brand UI to multilingual builds, local inquiry drafts, search and AI readability, performance QA, and releases that happen only with explicit authorization. Every stage leaves reviewable evidence.
+An agent-driven workflow for designing, building and shipping multilingual websites, plus a fail-closed **Multilingual Site SEO & GEO Release Gate**. The workflow covers project facts, brand UI, bilingual builds, local inquiry drafts, search and AI readability, performance QA, and releases that happen only with explicit authorization. Every stage leaves reviewable evidence.
 
-**中文：** 一套由 AI 按 Skill 执行的网站设计与交付流程：从项目事实、品牌界面，到多语言构建、本机询盘、搜索与 AI 可读性、性能验收，以及经明确授权才执行的发布。每个阶段都留下可复核的证据。
+This repository is **1 coordinator skill + 7 modules + local tools**. It is not a hosted service, a model, or an automatic publisher.
 
-这套流程由 **1 个总流程 Skill + 7 个独立模块 + 3 个本地工具**组成，并附带一组可选的、与具体站点无关的 QA 检查脚本。它不是常驻服务、独立模型或自动发布机器人。
+## The problem
 
-## Try the offline demo · 先跑一个完整案例
+Multilingual sites often look finished while language alternates, canonicals, sitemaps and structured data disagree. AI crawler policy in `robots.txt` is also easy to confuse with what a CDN actually returns. A missing build can even look like a pass if checks skip. This project keeps those claims separate and refuses to green-light an incomplete release.
 
-After cloning or unzipping, open the [English site](examples/fieldfold/site/index.html) or [中文样站](examples/fieldfold/site/zh/index.html) locally. Choose a cover and switch languages. You can test the workflow from the repository root with Node.js 18+. No accounts, packages or network access are needed.
+## 30-second Quickstart
 
-解压后用浏览器打开 `examples/fieldfold/site/zh/index.html`。选择一个封面，再切换语言。要验证验收工具本身，在项目根目录运行下面的命令。
+Node.js 18+ is enough. No packages, accounts or network access are required for the offline path.
+
+```sh
+git clone https://github.com/zzyuan0830-hash/agentic-website-delivery.git
+cd agentic-website-delivery
+node examples/fieldfold/demo.mjs
+node gate/release-gate.mjs --site=examples/fieldfold/site --config=examples/fieldfold/qa.config.json
+```
+
+Open the [English Fieldfold page](examples/fieldfold/site/index.html) or the [Chinese Fieldfold page](examples/fieldfold/site/zh/index.html) in a browser. Choose a cover and switch languages.
+
+| Case | Expected result |
+| --- | --- |
+| Healthy bilingual Fieldfold site | QA demo and release gate both exit 0 |
+| Broken language link | Demo reports `hreflang-wrong-target` and exit 1 |
+| Missing build | QA demo reports skip/exit 2; the release gate **fails closed** with exit 1 |
+
+## Multilingual SEO & GEO Release Gate
+
+The gate runs on static build output. Offline mode checks:
+
+- `hreflang` reciprocity, self-reference and a valid `x-default`
+- canonical consistency across locales
+- multilingual `sitemap.xml` coverage and cross-links
+- translation consistency and untranslated-string sanity across locale pairs
+- JSON-LD validity, required `@context` / `@type`, and leftover placeholders
+
+```sh
+# From a project that already has qa.config.json
+node path/to/agentic-website-delivery/gate/release-gate.mjs --summary-json
+
+# Opt-in live probes against a published origin
+node path/to/agentic-website-delivery/gate/release-gate.mjs --live https://example.com --summary-json
+```
+
+Live mode records three independent evidence sets: published `robots.txt` rules for GPTBot, OAI-SearchBot, ClaudeBot, PerplexityBot, Google-Extended and related crawlers; actual HTTP status and CDN/origin headers; and simulated crawler User-Agent probes. Policy and HTTP behavior are reported separately. A simulated User-Agent is not proof that a vendor crawler visited the site.
+
+Full usage: [docs/RELEASE-GATE.md](docs/RELEASE-GATE.md).
+
+## GitHub Action
+
+Drop the gate into another repository with this reusable workflow:
+
+```yaml
+jobs:
+  seo-geo:
+    uses: zzyuan0830-hash/agentic-website-delivery/.github/workflows/release-gate.yml@main
+    with:
+      site-dir: dist
+      config: qa.config.json
+```
+
+Or use the composite action after checkout:
+
+```yaml
+- uses: zzyuan0830-hash/agentic-website-delivery@main
+  with:
+    site-dir: dist
+```
+
+This repository's own CI runs the existing QA tests, Fieldfold demo tests, Python tool tests and the release-gate tests on every push and pull request.
+
+## Fieldfold bilingual demo
+
+Fieldfold is a fictional stationery brand. The checked-in pages, artwork and copy are original to this example. The demo uses only local files.
+
+[Desktop preview](examples/fieldfold/preview/desktop.png) · [Mobile preview](examples/fieldfold/preview/mobile.png) · [Walkthrough](examples/fieldfold/README.md) · [Handoff](examples/fieldfold/CURRENT_HANDOFF.md)
+
+![Fieldfold Chinese desktop preview with the Ember cover](examples/fieldfold/preview/desktop.png)
 
 ```sh
 node examples/fieldfold/demo.mjs
 ```
 
-| Case · 场景 | Expected result · 预期结果 |
-| --- | --- |
-| Healthy bilingual site · 正常双语站 | Six checks pass · 六项通过，退出码 0 |
-| Broken language link · 语言链接错位 | Identifies the page and URL · 定位页面与错误地址，退出码 1 |
-| Missing build · 缺少构建目录 | Skips the audit · 没有可验收的页面，退出码 2 |
+The demo exits 0 only when the healthy site, the broken alternate and the missing build all match their expected QA results. Faults are introduced only in temporary copies.
 
-The demo exits 0 when all three expectations match. It introduces faults only in temporary copies. For your own site, use the [QA guide](qa/README.md). A fresh checkout has no default `./dist` build.
-
-三种情况全部符合预期，演示程序才返回成功。示例只在临时副本中制造故障。检查自己的网站时，先配置实际构建目录，再按 [QA 使用说明](qa/README.md) 执行。
-
-[案例源码与操作步骤 · Fieldfold](examples/fieldfold/README.md) · [手机宽度预览 · Mobile viewport](examples/fieldfold/preview/mobile.png) · [交接记录 · Handoff](examples/fieldfold/CURRENT_HANDOFF.md)
-
-![Fieldfold 折野，中文桌面预览，切换到余烬红封面](examples/fieldfold/preview/desktop.png)
-
-## 目录
+## Repository layout
 
 ```text
-skills/        1 个总流程 + 7 个模块（SKILL.md、references/、scripts/、agents/）
-docs/          新网站快速搭建入口（含可复制指令与新站 Brief 模板）
-examples/      可在本机打开、复现错误和重新生成的中英双语案例
-qa/            可选：通用站点检查脚本（hreflang、sitemap、JSON-LD、翻译一致性、资源压缩、SEO 基础）
-validation/    Python 工具与 Node.js 站点检查的离线回归测试
+skills/        Coordinator skill plus 7 delivery modules
+docs/          New-site start guide and release-gate reference
+examples/      Fieldfold bilingual demo that can be opened, broken and rebuilt
+qa/            Optional static-site checks: hreflang, sitemap, JSON-LD, i18n, minify, SEO basics
+gate/          Fail-closed multilingual SEO & GEO release gate
+validation/    Offline regression tests for QA, Fieldfold, Python tools and the gate
 ```
 
-## 模块
+## Skills
 
-| 模块 | 调用名称 | 用途 |
-|---|---|---|
-| 总流程 | `$website-delivery-agentic` | 路由阶段、验证前置条件、恢复进度与交接 |
-| 项目与事实 | `$site-project-intake` | 目标、商业事实、素材来源、范围与验收 |
-| 品牌与界面 | `$site-brand-ui` | 响应式页面、组件、状态和品牌图标 |
-| 构建与多语言 | `$site-build-i18n` | 路由、字典、字体、缓存与可重复构建 |
-| 本机询盘 | `$site-local-inquiry` | 本机草稿、可选本机账户、联系应用交接 |
-| 搜索与 AI 阅读 | `$site-search-readiness` | canonical、sitemap、robots、结构化数据、真实抓取边界 |
-| 性能与验收 | `$site-performance-qa` | 固定样本、低分诊断、功能与视觉证据 |
-| 发布与运维 | `$site-release-ops` | 可审阅发布包、授权、正式站验证、回退与交接 |
+| Module | Invoke | Purpose |
+| --- | --- | --- |
+| Coordinator | `$website-delivery-agentic` | Route stages, check prerequisites, resume and hand off |
+| Intake | `$site-project-intake` | Goals, commercial facts, asset sources, scope and acceptance |
+| Brand UI | `$site-brand-ui` | Responsive pages, components, states and brand icons |
+| Build & i18n | `$site-build-i18n` | Routes, dictionaries, fonts, caching and repeatable builds |
+| Local inquiry | `$site-local-inquiry` | Local drafts, optional local accounts, contact-app handoff |
+| Search readiness | `$site-search-readiness` | Canonicals, sitemaps, robots, structured data, crawler evidence |
+| Performance QA | `$site-performance-qa` | Fixed samples, low-score diagnosis, functional and visual evidence |
+| Release ops | `$site-release-ops` | Reviewable release pack, authorization, production readback, rollback |
 
-建议顺序：项目事实 → 品牌界面 → 构建多语 → 可选本机询盘 → 搜索准备 → 性能/功能 QA → 授权发布 → 正式站验证。发现问题回到有证据指向的阶段。小任务只进入相关模块。
+Suggested order: intake → brand UI → multilingual build → optional local inquiry → search readiness → performance/functional QA → authorized release → production verification. Copy the eight directories under `skills/` into the skills folder your tool discovers, or point the assistant at `skills/website-delivery-agentic/SKILL.md`. New sites can start from [docs/NEW-WEBSITE-START.md](docs/NEW-WEBSITE-START.md). Optional page-level checks live in [qa/README.md](qa/README.md).
 
-## 使用
+## Local tools
 
-1. 把 `skills/` 下八个目录复制到所用工具支持的 Skills 目录（例如 `~/.agents/skills/` 或项目内的 skills 目录），再核对工具是否真的发现了它们。
-2. 如果工具不会自动发现 Skills，直接让助手按路径读取 `skills/website-delivery-agentic/SKILL.md`。
-3. 新建网站时，从 [docs/NEW-WEBSITE-START.md](docs/NEW-WEBSITE-START.md) 开始，填写新站输入。
-4. 需要站点检查时，按 [qa/README.md](qa/README.md) 配置并运行；不使用 `qa/` 也不影响技能包本身。
+These tools use the Python or Node.js standard library only:
 
-调用示例：
+- `skills/website-delivery-agentic/scripts/workflow_state.py` records stage progress and stale evidence.
+- `skills/site-performance-qa/scripts/summarize_audits.py` summarizes performance samples and rejects mixed versions or devices.
+- `skills/site-release-ops/scripts/release_manifest.py` checks sensitive filenames and verifies release hashes.
+- `gate/release-gate.mjs` is the multilingual SEO & GEO release gate.
 
-```text
-使用 $website-delivery-agentic，基于当前项目的真实源码与资料继续网站建设。
-先核对当前状态和已有决策，按本次目标选择需要的阶段。
-完成本地实现和验证；发布等外部动作按已有明确授权执行。
-```
-
-## 本地工具
-
-三个工具只用 Python 标准库，不联网：
-
-- `skills/website-delivery-agentic/scripts/workflow_state.py`：记录阶段进度与文件证据，发现过期证据。见 [状态协议](skills/website-delivery-agentic/references/state-protocol.md)。
-- `skills/site-performance-qa/scripts/summarize_audits.py`：汇总性能样本，拒绝漏样本、混版本、混设备，保留低分。见 [验收协议](skills/site-performance-qa/references/acceptance.md)。
-- `skills/site-release-ops/scripts/release_manifest.py`：检查敏感文件名与目录，生成并核对发布文件哈希。
-
-运行测试：
-
-```bash
-node --test validation/qa-inputs.test.mjs validation/fieldfold.test.mjs
+```sh
+node --test validation/qa-inputs.test.mjs validation/fieldfold.test.mjs validation/release-gate.test.mjs
 node examples/fieldfold/demo.mjs
 python3 -B -m unittest discover -s validation -p 'test_*.py'
 ```
 
-这些工具不替代人的授权、内容审查或真实测量。
+A passing check does not prove a different claim. A successful build is not a live site. HTTP 200 is not correct content. A simulated User-Agent is not a vendor crawl. Search submission is not indexing. One high performance score is not stable performance.
 
-## 证据边界
+New projects do not inherit another project's brand, palette, locale count, host, fonts or local accounts.
 
-一项检查通过不代表另一项通过：构建成功不等于网站上线；HTTP 200 不等于内容正确；模拟 UA 不等于厂商真实抓取；IndexNow 接收不等于收录；单次高分不等于稳定性能。
+## 中文摘要
 
-新项目不默认沿用任何既有项目的品牌、配色、语言数量、托管平台、字体或本机账户。用户资产、事实、工具能力和当前授权决定具体实现。
+本仓库提供一套可复核的 AI 建站流程，以及内置的多语言 SEO 与 GEO 发布门禁。离线门禁检查 hreflang 互惠、canonical、sitemap、翻译一致性和 JSON-LD；缺少构建目录或必要文件时直接失败。`--live` 会分别记录 robots 策略、真实 HTTP 响应和模拟爬虫探测，不会把三者混为一谈。先运行 `node examples/fieldfold/demo.mjs` 查看双语样站与验收演示。
 
 ## License
 
-MIT，见 [LICENSE](LICENSE)。
+MIT. See [LICENSE](LICENSE).

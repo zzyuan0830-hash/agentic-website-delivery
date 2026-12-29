@@ -15,4 +15,6 @@ description: Prepare public website routes and content for search and user-reque
 
 站长平台验证、IndexNow 和边缘规则的程序见 [搜索与边缘边界](references/search-boundaries.md)。使用当前官方资料校对平台行为；不因旧案例曾调整过设置而重复授权。
 
+发布前可用仓库内的 `gate/release-gate.mjs` 做离线失败即停的多语言 SEO/GEO 检查。需要线上证据时再加 `--live <base-url>`，并分别记录 robots 策略、HTTP 响应和模拟 UA 探测。
+
 输出一张状态表：本地配置、线上可读、提交响应、平台验证、真实抓取、收录/引用；未知保留未知，不能用 HTTP 200 或配置回读替代最终状态。

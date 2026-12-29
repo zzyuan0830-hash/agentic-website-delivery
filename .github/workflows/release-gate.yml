@@ -1,0 +1,43 @@
+name: Multilingual SEO & GEO Release Gate
+
+on:
+  workflow_call:
+    inputs:
+      site-dir:
+        description: Built static site directory in the caller repository
+        required: true
+        type: string
+      config:
+        description: Optional QA config path in the caller repository
+        required: false
+        type: string
+        default: qa.config.json
+      live-url:
+        description: Optional absolute URL for opt-in live robots/HTTP/UA probes
+        required: false
+        type: string
+        default: ''
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .agentic-website-delivery
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run offline release gate
+        run: |
+          args=(--site="${{ inputs.site-dir }}" --summary-json)
+          if [ -f "${{ inputs.config }}" ]; then
+            args+=(--config="${{ inputs.config }}")
+          fi
+          if [ -n "${{ inputs.live-url }}" ]; then
+            args+=(--live "${{ inputs.live-url }}")
+          fi
+          node .agentic-website-delivery/gate/release-gate.mjs "${args[@]}"
