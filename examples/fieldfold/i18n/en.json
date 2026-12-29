@@ -1,0 +1,35 @@
+{
+  "title": "Pocket Atlas · A6 notebook | Fieldfold",
+  "desc": "A pocket notebook in three landscape-inspired colours. Explore the covers and details in this offline stationery concept.",
+  "edition": "Field notes",
+  "category": "Pocket Atlas",
+  "line1": "A pocket",
+  "line2": "of quiet.",
+  "copy": "A small notebook for a long walk. Ninety-six blank pages for quick sketches, overheard words and things worth looking at twice.",
+  "colour": "Cover",
+  "colours": {
+    "1": "Fern",
+    "2": "Tide",
+    "3": "Ember"
+  },
+  "hint": "Choose a cover",
+  "alt": "A stitched notebook with a sun rising over layered hills.",
+  "foot": "Fictional stationery brand · Offline demonstration",
+  "langs": "Language",
+  "specs": {
+    "1": "Format",
+    "2": "Pages",
+    "3": "Paper",
+    "4": "Binding"
+  },
+  "data": {
+    "1": "A6 · 105 × 148 mm",
+    "2": "96 · Blank",
+    "3": "100 g/m² · Ivory",
+    "4": "Sewn spine"
+  },
+  "view": "Colour study",
+  "label": "Product details",
+  "colourAlt": "The current cover is {colour}.",
+  "noscript": "Enable JavaScript to switch cover colours."
+}

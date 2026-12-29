@@ -10,7 +10,7 @@
 // Node standard library only. No network access.
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadConfig, walk, locate, urlFor, attr, decode, argValue } from './lib/qa-config.mjs';
+import { loadConfig, htmlPages, locate, urlFor, attr, decode, argValue } from './lib/qa-config.mjs';
 
 const cfg = loadConfig();
 const issues = [];
@@ -40,16 +40,8 @@ function parseSitemap(xml) {
   return entries;
 }
 
-if (!fs.existsSync(cfg.siteDir)) {
-  console.error(`site directory not found: ${cfg.siteDir}`);
-  process.exit(2);
-}
-const ignore = new Set(cfg.ignoreFiles);
 const pages = new Map();
-for (const file of walk(cfg.siteDir).sort()) {
-  if (!file.endsWith('.html')) continue;
-  const rel = path.relative(cfg.siteDir, file).split(path.sep).join('/');
-  if (ignore.has(rel) || ignore.has(path.basename(rel))) continue;
+for (const { file, rel } of htmlPages(cfg)) {
   const { locale, route } = locate(rel, cfg);
   const url = urlFor(cfg, locale, route);
   pages.set(url, { rel, locale, route, ...parsePage(fs.readFileSync(file, 'utf8')) });
@@ -108,7 +100,7 @@ for (const [url, p] of pages) {
 }
 
 const sitemapFile = path.join(cfg.siteDir, cfg.sitemap);
-if (fs.existsSync(sitemapFile)) {
+if (pages.size && fs.existsSync(sitemapFile)) {
   const sm = parseSitemap(fs.readFileSync(sitemapFile, 'utf8'));
   for (const [url, p] of pages) {
     if (/noindex/i.test(p.robots)) { if (sm.has(url)) add('warning', p.rel, 'noindex-in-sitemap'); continue; }
@@ -126,9 +118,17 @@ if (fs.existsSync(sitemapFile)) {
 
 const errors = issues.filter(i => i.level === 'error').length;
 const warnings = issues.length - errors;
-const report = { siteDir: cfg.siteDir, siteOrigin: cfg.siteOrigin, pages: pages.size, errors, warnings, issues };
+// Replace stale JSON even when this build has no eligible input.
+const status = !pages.size ? 'SKIPPED' : errors ? 'FAIL' : 'PASS';
+const report = { status, siteDir: cfg.siteDir, siteOrigin: cfg.siteOrigin, pages: pages.size, errors, warnings, issues };
+if (!pages.size) report.reason = fs.existsSync(cfg.siteDir) ? 'no-eligible-html' : 'site-not-found';
 const jsonOut = argValue('json');
 if (jsonOut) fs.writeFileSync(path.resolve(jsonOut), JSON.stringify(report, null, 2) + '\n');
+if (!pages.size) {
+  const reason = report.reason === 'site-not-found' ? 'site directory not found' : 'no eligible HTML files to check';
+  console.error(`${reason}: ${cfg.siteDir}`);
+  process.exit(2);
+}
 console.log(`hreflang: ${pages.size} pages, ${errors} errors, ${warnings} warnings.`);
 for (const i of issues) console.log(`  ${i.level.padEnd(7)} ${i.page}: ${i.type}${i.detail ? ' : ' + i.detail : ''}`);
 if (errors && !process.argv.includes('--no-fail')) process.exitCode = 1;

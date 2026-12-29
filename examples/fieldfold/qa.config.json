@@ -1,0 +1,17 @@
+{
+  "siteDir": "./site",
+  "siteOrigin": "https://fieldfold.example",
+  "defaultLocale": "en",
+  "locales": {
+    "en": "en",
+    "zh": "zh-CN"
+  },
+  "xDefault": "en",
+  "sitemap": "sitemap.xml",
+  "i18nDir": "./i18n",
+  "sourceLocale": "en",
+  "requiredMeta": [
+    "description"
+  ],
+  "checkOpenGraph": true
+}

@@ -61,6 +61,10 @@ for (const file of fs.readdirSync(cfg.i18nDir).filter(f => f.endsWith('.json')).
   }
   for (const key of Object.keys(dict)) if (!(key in source)) issues.push(`${locale}: extra key ${key}`);
 }
+if (!checked && !issues.length) {
+  console.error(`no translation dictionaries to compare with ${cfg.sourceLocale}`);
+  process.exit(2);
+}
 console.log(`i18n: ${Object.keys(source).length} source keys, ${checked} locales checked, ${issues.length} issues, ${notes.length} notes.`);
 for (const i of issues) console.log('  issue ' + i);
 for (const n of notes) console.log('  note  ' + n);

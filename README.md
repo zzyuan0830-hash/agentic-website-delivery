@@ -6,13 +6,38 @@
 
 这套流程由 **1 个总流程 Skill + 7 个独立模块 + 3 个本地工具**组成，并附带一组可选的、与具体站点无关的 QA 检查脚本。它不是常驻服务、独立模型或自动发布机器人。
 
+## Try the offline demo · 先跑一个完整案例
+
+After cloning or unzipping, open the [English site](examples/fieldfold/site/index.html) or [中文样站](examples/fieldfold/site/zh/index.html) locally. Choose a cover and switch languages. You can test the workflow from the repository root with Node.js 18+. No accounts, packages or network access are needed.
+
+解压后用浏览器打开 `examples/fieldfold/site/zh/index.html`。选择一个封面，再切换语言。要验证验收工具本身，在项目根目录运行下面的命令。
+
+```sh
+node examples/fieldfold/demo.mjs
+```
+
+| Case · 场景 | Expected result · 预期结果 |
+| --- | --- |
+| Healthy bilingual site · 正常双语站 | Six checks pass · 六项通过，退出码 0 |
+| Broken language link · 语言链接错位 | Identifies the page and URL · 定位页面与错误地址，退出码 1 |
+| Missing build · 缺少构建目录 | Skips the audit · 没有可验收的页面，退出码 2 |
+
+The demo exits 0 when all three expectations match. It introduces faults only in temporary copies. For your own site, use the [QA guide](qa/README.md). A fresh checkout has no default `./dist` build.
+
+三种情况全部符合预期，演示程序才返回成功。示例只在临时副本中制造故障。检查自己的网站时，先配置实际构建目录，再按 [QA 使用说明](qa/README.md) 执行。
+
+[案例源码与操作步骤 · Fieldfold](examples/fieldfold/README.md) · [手机宽度预览 · Mobile viewport](examples/fieldfold/preview/mobile.png) · [交接记录 · Handoff](examples/fieldfold/CURRENT_HANDOFF.md)
+
+![Fieldfold 折野，中文桌面预览，切换到余烬红封面](examples/fieldfold/preview/desktop.png)
+
 ## 目录
 
 ```text
 skills/        1 个总流程 + 7 个模块（SKILL.md、references/、scripts/、agents/）
 docs/          新网站快速搭建入口（含可复制指令与新站 Brief 模板）
+examples/      可在本机打开、复现错误和重新生成的中英双语案例
 qa/            可选：通用站点检查脚本（hreflang、sitemap、JSON-LD、翻译一致性、资源压缩、SEO 基础）
-validation/    3 个本地工具的行为测试
+validation/    Python 工具与 Node.js 站点检查的离线回归测试
 ```
 
 ## 模块
@@ -56,7 +81,9 @@ validation/    3 个本地工具的行为测试
 运行测试：
 
 ```bash
-python3 -m unittest discover -s validation -p 'test_*.py'
+node --test validation/qa-inputs.test.mjs validation/fieldfold.test.mjs
+node examples/fieldfold/demo.mjs
+python3 -B -m unittest discover -s validation -p 'test_*.py'
 ```
 
 这些工具不替代人的授权、内容审查或真实测量。

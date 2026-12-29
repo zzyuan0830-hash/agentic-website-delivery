@@ -6,12 +6,11 @@
 //
 // Node standard library only. No network access.
 import fs from 'node:fs';
-import path from 'node:path';
-import { loadConfig, walk } from './lib/qa-config.mjs';
+import { loadConfig, htmlPages } from './lib/qa-config.mjs';
 
 const cfg = loadConfig();
 const issues = [];
-let blocks = 0, pages = 0;
+let blocks = 0, scanned = 0, pages = 0;
 const PLACEHOLDER = /\b(TODO|TBD|lorem ipsum|example\.invalid|\{\{[^}]+\}\}|\[FILL[^\]]*\])\b/i;
 
 function nodes(doc) {
@@ -20,9 +19,8 @@ function nodes(doc) {
   return [doc];
 }
 
-for (const file of walk(cfg.siteDir).sort()) {
-  if (!file.endsWith('.html')) continue;
-  const rel = path.relative(cfg.siteDir, file).split(path.sep).join('/');
+for (const { file, rel } of htmlPages(cfg)) {
+  scanned++;
   const html = fs.readFileSync(file, 'utf8');
   const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
     .filter(([, attrs]) => /\btype\s*=\s*["']application\/ld\+json["']/i.test(attrs));
@@ -40,6 +38,10 @@ for (const file of walk(cfg.siteDir).sort()) {
     if (PLACEHOLDER.test(body)) issues.push(`${label}: contains a placeholder value`);
   });
 }
-console.log(`jsonld: ${blocks} blocks on ${pages} pages, ${issues.length} issues.`);
+if (!scanned) {
+  console.error(`no eligible HTML files to check in ${cfg.siteDir}`);
+  process.exit(2);
+}
+console.log(`jsonld: ${blocks} blocks on ${pages} pages, ${issues.length} issues. Scanned ${scanned} HTML files.`);
 for (const i of issues) console.log('  ' + i);
 if (issues.length && !process.argv.includes('--no-fail')) process.exitCode = 1;
