@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Existing QA regression tests
+        run: node --test validation/qa-inputs.test.mjs
+      - name: Fieldfold bilingual demo tests
+        run: node --test validation/fieldfold.test.mjs
+      - name: Fieldfold demo walkthrough
+        run: node examples/fieldfold/demo.mjs
+      - name: Python tool tests
+        run: python3 -B -m unittest discover -s validation -p 'test_*.py'
+      - name: SEO/GEO release gate tests
+        run: node --test validation/release-gate.test.mjs
+      - name: Fieldfold offline release gate
+        working-directory: examples/fieldfold
+        run: node ../../gate/release-gate.mjs --summary-json

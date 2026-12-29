@@ -15,6 +15,7 @@ The checks use only the Node.js standard library (Node 18+). They make no networ
 | `i18n-consistency-check.mjs` | missing/extra keys, empty translations, placeholder and HTML tag mismatches, values identical to the source |
 | `minify-check.mjs` | JS/CSS in the assets directory look minified |
 | `run-all.mjs` | runs all of the above and prints a summary; missing inputs are reported as `SKIPPED` |
+| `../gate/release-gate.mjs` | fail-closed multilingual SEO & GEO release gate; missing builds fail instead of skipping. See [docs/RELEASE-GATE.md](../docs/RELEASE-GATE.md) |
 
 ## Usage · 用法
 

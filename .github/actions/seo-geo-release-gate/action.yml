@@ -1,0 +1,31 @@
+name: Multilingual SEO & GEO Release Gate
+description: Fail-closed offline checks for hreflang, canonicals, sitemaps, translations and JSON-LD, with optional live crawler probes.
+inputs:
+  site-dir:
+    description: Built static site directory
+    required: true
+  config:
+    description: Optional qa.config.json path
+    required: false
+    default: qa.config.json
+  live-url:
+    description: Optional absolute URL for live robots, HTTP and simulated crawler probes
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+    - name: Run release gate
+      shell: bash
+      run: |
+        args=(--site="${{ inputs.site-dir }}" --summary-json)
+        if [ -f "${{ inputs.config }}" ]; then
+          args+=(--config="${{ inputs.config }}")
+        fi
+        if [ -n "${{ inputs.live-url }}" ]; then
+          args+=(--live "${{ inputs.live-url }}")
+        fi
+        node "${{ github.action_path }}/../../../gate/release-gate.mjs" "${args[@]}"

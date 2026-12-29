@@ -1,0 +1,15 @@
+{
+  "name": "agentic-website-delivery",
+  "private": true,
+  "type": "module",
+  "description": "Agent-driven website delivery workflow with a multilingual SEO and GEO release gate.",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test validation/qa-inputs.test.mjs validation/fieldfold.test.mjs validation/release-gate.test.mjs && node examples/fieldfold/demo.mjs && python3 -B -m unittest discover -s validation -p 'test_*.py'",
+    "gate": "node gate/release-gate.mjs",
+    "demo": "node examples/fieldfold/demo.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
