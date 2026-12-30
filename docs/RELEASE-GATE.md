@@ -38,7 +38,7 @@ A crawler can be disallowed in `robots.txt` and still receive HTTP 200, or allow
 
 ## GitHub Action
 
-Reusable workflow, five lines in a caller repository:
+Reusable workflow, five lines in a caller repository when `dist` is already committed:
 
 ```yaml
 jobs:
@@ -49,7 +49,41 @@ jobs:
       config: qa.config.json
 ```
 
-Composite action:
+The reusable workflow starts on a fresh runner, so a `dist` directory produced in an earlier caller job is not present unless it is transferred. Upload that build as an artifact, then pass `artifact-name`. The workflow downloads the artifact into `site-dir` before running the gate:
+
+```yaml
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site-dist
+          path: dist
+  seo-geo:
+    needs: build
+    uses: zzyuan0830-hash/agentic-website-delivery/.github/workflows/release-gate.yml@main
+    with:
+      site-dir: dist
+      config: qa.config.json
+      artifact-name: site-dist
+```
+
+Alternatively, pass `build-command` so the reusable workflow builds the site itself after checkout:
+
+```yaml
+jobs:
+  seo-geo:
+    uses: zzyuan0830-hash/agentic-website-delivery/.github/workflows/release-gate.yml@main
+    with:
+      site-dir: dist
+      config: qa.config.json
+      build-command: npm ci && npm run build
+```
+
+Composite action (runs in the caller job, so build first in that same job):
 
 ```yaml
 - uses: zzyuan0830-hash/agentic-website-delivery@main

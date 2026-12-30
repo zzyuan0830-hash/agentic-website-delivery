@@ -17,6 +17,16 @@ on:
         required: false
         type: string
         default: ''
+      artifact-name:
+        description: Optional artifact from a previous caller job. Downloaded into site-dir so CI-generated builds can be gated.
+        required: false
+        type: string
+        default: ''
+      build-command:
+        description: Optional command that produces the built site in this job before the gate runs
+        required: false
+        type: string
+        default: ''
 
 jobs:
   gate:
@@ -31,6 +41,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+      - name: Download caller-built site artifact
+        if: ${{ inputs.artifact-name != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact-name }}
+          path: ${{ inputs.site-dir }}
+      - name: Build caller site
+        if: ${{ inputs.build-command != '' }}
+        shell: bash
+        run: ${{ inputs.build-command }}
       - name: Run offline release gate
         run: |
           args=(--site="${{ inputs.site-dir }}" --summary-json)

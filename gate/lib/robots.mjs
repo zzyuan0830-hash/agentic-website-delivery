@@ -92,14 +92,49 @@ function agentMatches(token, crawlerName) {
   return name === agent || name.startsWith(agent) || agent.startsWith(name);
 }
 
+function isSpecificMatch(group, crawlerName) {
+  return group.agents.some(agent => agent.trim() !== '*' && agentMatches(agent, crawlerName));
+}
+
+function isWildcardGroup(group) {
+  return group.agents.some(agent => agent.trim() === '*');
+}
+
+function combineGroups(groups) {
+  return {
+    agents: groups.flatMap(group => group.agents),
+    rules: groups.flatMap(group => group.rules),
+  };
+}
+
 export function groupForCrawler(parsed, crawlerName) {
-  const specific = parsed.groups.find(group =>
-    group.agents.some(agent => agent.trim() !== '*' && agentMatches(agent, crawlerName)),
-  );
-  if (specific) return { group: specific, matched: specific.agents.filter(a => a.trim() !== '*') };
-  const wildcard = parsed.groups.find(group => group.agents.some(agent => agent.trim() === '*'));
-  if (wildcard) return { group: wildcard, matched: ['*'] };
+  const specific = parsed.groups.filter(group => isSpecificMatch(group, crawlerName));
+  if (specific.length) {
+    return {
+      group: combineGroups(specific),
+      matched: [...new Set(specific.flatMap(group => group.agents.filter(agent => agent.trim() !== '*')))],
+    };
+  }
+  const wildcard = parsed.groups.filter(isWildcardGroup);
+  if (wildcard.length) return { group: combineGroups(wildcard), matched: ['*'] };
   return { group: null, matched: [] };
+}
+
+function escapeRegex(value) {
+  return value.replace(/[|\\{}()[\]^$+?.]/g, '\\$&');
+}
+
+// RFC 9309 §2.2.3: '*' matches any sequence, trailing '$' anchors the end of the path.
+export function robotsPatternMatches(pattern, pathname) {
+  const path = pathname || '/';
+  const anchored = pattern.endsWith('$');
+  const body = anchored ? pattern.slice(0, -1) : pattern;
+  let source = '^';
+  for (const ch of body) {
+    source += ch === '*' ? '.*' : escapeRegex(ch);
+  }
+  if (anchored) source += '$';
+  return new RegExp(source).test(path);
 }
 
 function pathAllowed(rules, pathname) {
@@ -107,14 +142,13 @@ function pathAllowed(rules, pathname) {
   let winner = { field: 'allow', value: '', length: -1 };
   for (const rule of rules) {
     if (rule.field !== 'allow' && rule.field !== 'disallow') continue;
-    const prefix = rule.value || '';
-    if (rule.field === 'disallow' && prefix === '') continue;
-    if (prefix && !path.startsWith(prefix) && prefix !== '/') continue;
-    if (prefix === '/' || path.startsWith(prefix) || prefix === '') {
-      const length = prefix.length;
-      if (length > winner.length || (length === winner.length && rule.field === 'allow')) {
-        winner = { field: rule.field, value: prefix, length };
-      }
+    const pattern = rule.value || '';
+    if (rule.field === 'disallow' && pattern === '') continue;
+    const matches = pattern === '' || robotsPatternMatches(pattern, path);
+    if (!matches) continue;
+    const length = pattern.length;
+    if (length > winner.length || (length === winner.length && rule.field === 'allow')) {
+      winner = { field: rule.field, value: pattern, length };
     }
   }
   if (winner.length < 0) return { allowed: true, rule: null };

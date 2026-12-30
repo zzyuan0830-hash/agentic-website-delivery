@@ -4,7 +4,7 @@ import path from 'node:path';
 import { htmlPages, locate, urlFor } from '../../qa/lib/qa-config.mjs';
 import { distinctivePhrases, jsonLdNodes, parseHead, parseSitemap, visibleText } from './html.mjs';
 
-const PLACEHOLDER = /\b(TODO|TBD|CHANGEME|lorem ipsum|example\.invalid|\{\{[^}]+\}\}|\[FILL[^\]]*\])\b/i;
+const PLACEHOLDER = /\b(?:TODO|TBD|CHANGEME|lorem ipsum|example\.invalid)\b|\{\{[^}]+\}\}|\[FILL[^\]]*\]/i;
 
 function issue(check, page, code, detail = '') {
   return { check, page, code, detail };
