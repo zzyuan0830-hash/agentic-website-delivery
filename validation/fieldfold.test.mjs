@@ -71,3 +71,57 @@ test('both languages set the requested cover before the notebook can paint', () 
     }
   }
 });
+
+test('a cover choice survives reload and follows fragment navigation in both languages', () => {
+  for (const file of ['index.html', 'zh/index.html']) {
+    const html = readFileSync(join(source, 'site', file), 'utf8');
+    const picker = readFileSync(join(source, 'src/cover.js'), 'utf8').trim();
+    assert.ok(html.includes(picker));
+    const location = new URL('file:///demo/index.html#fern');
+
+    function load() {
+      const listeners = {};
+      const buttons = [...html.matchAll(/<button [^>]*data-option="([^"]+)"[^>]*aria-label="([^"]+)"/g)]
+        .map(([, option, label]) => ({
+          dataset: { option },
+          getAttribute: key => ({ 'aria-label': label })[key],
+          setAttribute(key, value) { this[key] = value; },
+          addEventListener(event, handler) { this[event] = handler; },
+        }));
+      const links = [new URL('file:///demo/index.html'), new URL('file:///demo/zh/index.html')];
+      const art = { dataset: { description: 'Cover {colour}' } };
+      const nodes = { '#art-label': art, '#chosen': {}, '#index': {} };
+      const document = {
+        body: { dataset: {} }, documentElement: { classList: { add() {} } },
+        querySelector: key => nodes[key],
+        querySelectorAll: key => ({ 'button[data-option]': buttons, 'nav a': links })[key],
+      };
+      const window = { addEventListener(event, handler) { listeners[event] = handler; } };
+      runInNewContext(picker, { document, location, window }, { timeout: 500 });
+      function check(i) {
+        const label = buttons[i].getAttribute('aria-label');
+        assert.equal(Number(document.body.dataset.colour), i);
+        assert.equal(nodes['#chosen'].textContent, label);
+        assert.equal(nodes['#index'].textContent, '0' + (i + 1) + ' / 03');
+        assert.equal(art.textContent, 'Cover ' + label);
+        buttons.forEach((button, j) => assert.equal(button['aria-pressed'], String(i === j)));
+        links.forEach(link => assert.equal(link.hash, '#' + buttons[i].dataset.option));
+      }
+      return { buttons, listeners, check };
+    }
+
+    const first = load();
+    first.check(0);
+    first.buttons[1].click();
+    assert.equal(location.hash, '#tide');
+    first.check(1);
+    const next = load();
+    next.check(1);
+    for (const [hash, index] of [['#ember', 2], ['#tide', 1], ['#invalid', 0], ['', 0]]) {
+      location.hash = hash;
+      next.listeners.hashchange();
+      next.check(index);
+      assert.equal(location.hash, hash, 'reading a fragment must not rewrite history');
+    }
+  }
+});
