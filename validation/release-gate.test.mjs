@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { parseRobots, policyForCrawler, robotsPatternMatches, summarizePolicies } from '../gate/lib/robots.mjs';
+import { parseRobots, policyForCrawler, robotsPatternMatches, robotsRuleSpecificity, summarizePolicies } from '../gate/lib/robots.mjs';
 import { parseHead } from '../gate/lib/html.mjs';
 import { runLiveProbe } from '../gate/lib/live.mjs';
 
@@ -271,6 +271,62 @@ Disallow: /
 `);
   assert.equal(policyForCrawler(wildcards, 'PerplexityBot', '/').allowed, false);
   assert.equal(policyForCrawler(wildcards, 'PerplexityBot', '/public/index.html').allowed, true);
+});
+
+test('robots.txt keeps distinct crawler tokens separate when combining groups', () => {
+  const parsed = parseRobots(`
+User-agent: Googlebot
+Disallow: /private/
+
+User-agent: Googlebot-Image
+Disallow: /
+`);
+  const googlebot = policyForCrawler(parsed, 'Googlebot', '/');
+  const googlebotPrivate = policyForCrawler(parsed, 'Googlebot', '/private/');
+  assert.equal(googlebot.allowed, true);
+  assert.equal(googlebot.matchedGroup, 'Googlebot');
+  assert.equal(googlebotPrivate.allowed, false);
+
+  const repeated = parseRobots(`
+User-agent: Googlebot
+Allow: /public/
+
+User-agent: Googlebot-Image
+Disallow: /
+
+User-agent: Googlebot
+Disallow: /
+`);
+  assert.equal(policyForCrawler(repeated, 'Googlebot', '/').allowed, false);
+  assert.equal(policyForCrawler(repeated, 'Googlebot', '/public/').allowed, true);
+});
+
+test('robots.txt ignores trailing unanchored wildcards when comparing rule specificity', () => {
+  assert.equal(robotsRuleSpecificity('/*'), robotsRuleSpecificity('/'));
+  assert.equal(robotsRuleSpecificity('/fish*'), robotsRuleSpecificity('/fish'));
+  assert.ok(robotsRuleSpecificity('/*.html$') > robotsRuleSpecificity('/'));
+
+  const equivalent = parseRobots(`
+User-agent: *
+Allow: /
+Disallow: /*
+`);
+  const root = policyForCrawler(equivalent, 'Googlebot', '/');
+  assert.equal(root.allowed, true);
+  assert.equal(root.rule.field, 'allow');
+
+  const onlyWildcard = parseRobots(`
+User-agent: *
+Disallow: /*
+`);
+  assert.equal(policyForCrawler(onlyWildcard, 'Googlebot', '/').allowed, false);
+
+  const fish = parseRobots(`
+User-agent: *
+Allow: /fish
+Disallow: /fish*
+`);
+  assert.equal(policyForCrawler(fish, 'Bingbot', '/fish').allowed, true);
 });
 
 test('bracketed JSON-LD placeholders fail the gate', t => {

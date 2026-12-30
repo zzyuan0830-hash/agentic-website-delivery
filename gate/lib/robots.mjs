@@ -85,15 +85,17 @@ export function parseRobots(text) {
   };
 }
 
-function agentMatches(token, crawlerName) {
-  const agent = token.trim().toLowerCase();
-  if (agent === '*') return true;
-  const name = crawlerName.toLowerCase();
-  return name === agent || name.startsWith(agent) || agent.startsWith(name);
+function normalizeAgentToken(token) {
+  return token.trim().toLowerCase().replace(/\/.*$/, '').replace(/\*+$/, '');
 }
 
-function isSpecificMatch(group, crawlerName) {
-  return group.agents.some(agent => agent.trim() !== '*' && agentMatches(agent, crawlerName));
+function agentMatches(token, crawlerName) {
+  const agent = normalizeAgentToken(token);
+  if (!agent || agent === '*') return agent === '*';
+  const name = crawlerName.toLowerCase();
+  // A crawler matches a token only when its own name equals or extends that token.
+  // Distinct longer tokens such as Googlebot-Image must not apply to Googlebot.
+  return name === agent || name.startsWith(agent);
 }
 
 function isWildcardGroup(group) {
@@ -108,11 +110,24 @@ function combineGroups(groups) {
 }
 
 export function groupForCrawler(parsed, crawlerName) {
-  const specific = parsed.groups.filter(group => isSpecificMatch(group, crawlerName));
-  if (specific.length) {
+  const matchingTokens = [];
+  for (const group of parsed.groups) {
+    for (const agent of group.agents) {
+      if (agent.trim() === '*') continue;
+      if (agentMatches(agent, crawlerName)) matchingTokens.push(normalizeAgentToken(agent));
+    }
+  }
+  if (matchingTokens.length) {
+    const winningLength = Math.max(...matchingTokens.map(token => token.length));
+    const winning = new Set(matchingTokens.filter(token => token.length === winningLength));
+    const specific = parsed.groups.filter(group =>
+      group.agents.some(agent => winning.has(normalizeAgentToken(agent))),
+    );
     return {
       group: combineGroups(specific),
-      matched: [...new Set(specific.flatMap(group => group.agents.filter(agent => agent.trim() !== '*')))],
+      matched: [...new Set(specific.flatMap(group =>
+        group.agents.filter(agent => winning.has(normalizeAgentToken(agent))),
+      ))],
     };
   }
   const wildcard = parsed.groups.filter(isWildcardGroup);
@@ -137,6 +152,14 @@ export function robotsPatternMatches(pattern, pathname) {
   return new RegExp(source).test(path);
 }
 
+// Google ignores a trailing unanchored '*' when comparing rule specificity,
+// so '/*' is equivalent to '/' and equal-length Allow beats Disallow.
+export function robotsRuleSpecificity(pattern) {
+  if (!pattern) return 0;
+  if (pattern.endsWith('$')) return pattern.length;
+  return pattern.replace(/\*+$/, '').length;
+}
+
 function pathAllowed(rules, pathname) {
   const path = pathname || '/';
   let winner = { field: 'allow', value: '', length: -1 };
@@ -146,7 +169,7 @@ function pathAllowed(rules, pathname) {
     if (rule.field === 'disallow' && pattern === '') continue;
     const matches = pattern === '' || robotsPatternMatches(pattern, path);
     if (!matches) continue;
-    const length = pattern.length;
+    const length = robotsRuleSpecificity(pattern);
     if (length > winner.length || (length === winner.length && rule.field === 'allow')) {
       winner = { field: rule.field, value: pattern, length };
     }
