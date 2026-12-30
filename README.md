@@ -51,7 +51,7 @@ Full usage: [docs/RELEASE-GATE.md](docs/RELEASE-GATE.md).
 
 ## GitHub Action
 
-Drop the gate into another repository with this reusable workflow:
+Drop the gate into another repository with this reusable workflow when the built site is already in the repository:
 
 ```yaml
 jobs:
@@ -62,7 +62,19 @@ jobs:
       config: qa.config.json
 ```
 
-Or use the composite action after checkout:
+If CI generates `dist` in a previous job, upload that directory and pass `artifact-name` so the reusable workflow can download it into `site-dir`. You can also pass `build-command` to build inside the reusable workflow. Details: [docs/RELEASE-GATE.md](docs/RELEASE-GATE.md).
+
+```yaml
+jobs:
+  seo-geo:
+    uses: zzyuan0830-hash/agentic-website-delivery/.github/workflows/release-gate.yml@main
+    with:
+      site-dir: dist
+      config: qa.config.json
+      artifact-name: site-dist
+```
+
+Or use the composite action after checkout and build:
 
 ```yaml
 - uses: zzyuan0830-hash/agentic-website-delivery@main

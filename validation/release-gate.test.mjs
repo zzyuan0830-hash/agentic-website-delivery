@@ -6,7 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { parseRobots, policyForCrawler, summarizePolicies } from '../gate/lib/robots.mjs';
+import { parseRobots, policyForCrawler, robotsPatternMatches, robotsRuleSpecificity, summarizePolicies } from '../gate/lib/robots.mjs';
+import { parseHead } from '../gate/lib/html.mjs';
 import { runLiveProbe } from '../gate/lib/live.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -196,6 +197,228 @@ test('live mode reports robots policy, HTTP headers and UA probes as separate re
   assert.equal(claudeProbe.status, 200);
   assert.ok(report.notes.some(note => /Simulated User-Agent/.test(note)));
   assert.ok(report.distinctions.some(item => item.crawler === 'GPTBot' && item.policy === 'disallow' && /HTTP 200|status 200/.test(item.http)));
+});
+
+test('robots.txt wildcards and $ anchors follow RFC 9309 pattern matching', () => {
+  assert.equal(robotsPatternMatches('/*', '/'), true);
+  assert.equal(robotsPatternMatches('/*', '/secret'), true);
+  assert.equal(robotsPatternMatches('/tmp$', '/tmp'), true);
+  assert.equal(robotsPatternMatches('/tmp$', '/tmp/file'), false);
+  assert.equal(robotsPatternMatches('/*.gif$', '/images/a.gif'), true);
+  assert.equal(robotsPatternMatches('/*.gif$', '/images/a.gif.map'), false);
+  assert.equal(robotsPatternMatches('/fish*.php', '/fishheads/catfish.php'), true);
+
+  const parsed = parseRobots(`
+User-agent: *
+Disallow: /*
+`);
+  for (const crawler of ['GPTBot', 'Googlebot', 'ClaudeBot']) {
+    const policy = policyForCrawler(parsed, crawler, '/');
+    assert.equal(policy.allowed, false, crawler);
+    assert.equal(policy.rule.field, 'disallow');
+    assert.equal(policy.rule.value, '/*');
+  }
+
+  const anchored = parseRobots(`
+User-agent: *
+Allow: /
+Disallow: /tmp$
+`);
+  assert.equal(policyForCrawler(anchored, 'Googlebot', '/tmp').allowed, false);
+  assert.equal(policyForCrawler(anchored, 'Googlebot', '/tmp/file').allowed, true);
+
+  const longest = parseRobots(`
+User-agent: *
+Disallow: /
+Allow: /*.html$
+`);
+  assert.equal(policyForCrawler(longest, 'Bingbot', '/index.html').allowed, true);
+  assert.equal(policyForCrawler(longest, 'Bingbot', '/index').allowed, false);
+
+  const tie = parseRobots(`
+User-agent: *
+Disallow: /same
+Allow: /same
+`);
+  assert.equal(policyForCrawler(tie, 'GPTBot', '/same').allowed, true);
+});
+
+test('robots.txt combines every matching User-agent group before evaluating a path', () => {
+  const parsed = parseRobots(`
+User-agent: GPTBot
+Allow: /public/
+
+User-agent: *
+Allow: /
+
+User-agent: GPTBot
+Disallow: /
+`);
+  const root = policyForCrawler(parsed, 'GPTBot', '/');
+  const open = policyForCrawler(parsed, 'GPTBot', '/public/');
+  const other = policyForCrawler(parsed, 'ClaudeBot', '/');
+  assert.equal(root.allowed, false);
+  assert.equal(root.matchedGroup, 'GPTBot');
+  assert.equal(open.allowed, true);
+  assert.equal(other.allowed, true);
+
+  const wildcards = parseRobots(`
+User-agent: *
+Allow: /public/
+
+User-agent: *
+Disallow: /
+`);
+  assert.equal(policyForCrawler(wildcards, 'PerplexityBot', '/').allowed, false);
+  assert.equal(policyForCrawler(wildcards, 'PerplexityBot', '/public/index.html').allowed, true);
+});
+
+test('robots.txt keeps distinct crawler tokens separate when combining groups', () => {
+  const parsed = parseRobots(`
+User-agent: Googlebot
+Disallow: /private/
+
+User-agent: Googlebot-Image
+Disallow: /
+`);
+  const googlebot = policyForCrawler(parsed, 'Googlebot', '/');
+  const googlebotPrivate = policyForCrawler(parsed, 'Googlebot', '/private/');
+  assert.equal(googlebot.allowed, true);
+  assert.equal(googlebot.matchedGroup, 'Googlebot');
+  assert.equal(googlebotPrivate.allowed, false);
+
+  const repeated = parseRobots(`
+User-agent: Googlebot
+Allow: /public/
+
+User-agent: Googlebot-Image
+Disallow: /
+
+User-agent: Googlebot
+Disallow: /
+`);
+  assert.equal(policyForCrawler(repeated, 'Googlebot', '/').allowed, false);
+  assert.equal(policyForCrawler(repeated, 'Googlebot', '/public/').allowed, true);
+});
+
+test('a shorter unrelated token does not override the wildcard group', () => {
+  for (const [name, shorter] of [['Googlebot', 'Google'], ['GPTBot', 'GPT'], ['Applebot', 'Apple']]) {
+    const parsed = parseRobots(`User-agent: ${shorter}\nDisallow: /\nUser-agent: *\nAllow: /`);
+    const policy = policyForCrawler(parsed, name);
+    assert.equal(policy.matchedGroup, '*', name);
+    assert.equal(policy.allowed, true, name);
+  }
+});
+
+test('combine only matching product tokens across versions and case variants', () => {
+  const parsed = parseRobots(`
+User-agent: Google
+Disallow: /
+
+User-agent: Googlebot/2.1
+Disallow: /private/
+
+User-agent: Bingbot
+User-agent: GOOGLEBOT*
+Disallow: /archive/
+`);
+  assert.equal(policyForCrawler(parsed, 'Googlebot').allowed, true);
+  assert.equal(policyForCrawler(parsed, 'googlebot', '/private/x').allowed, false);
+  assert.equal(policyForCrawler(parsed, 'Googlebot/2.1', '/archive/x').allowed, false);
+  assert.equal(policyForCrawler(parsed, 'Googlebot', '/archive/x').matchedGroup.includes('Bingbot'), false);
+});
+
+test('robots.txt ignores trailing unanchored wildcards when comparing rule specificity', () => {
+  assert.equal(robotsRuleSpecificity('/*'), robotsRuleSpecificity('/'));
+  assert.equal(robotsRuleSpecificity('/fish*'), robotsRuleSpecificity('/fish'));
+  assert.ok(robotsRuleSpecificity('/*.html$') > robotsRuleSpecificity('/'));
+
+  const equivalent = parseRobots(`
+User-agent: *
+Allow: /
+Disallow: /*
+`);
+  const root = policyForCrawler(equivalent, 'Googlebot', '/');
+  assert.equal(root.allowed, true);
+  assert.equal(root.rule.field, 'allow');
+
+  const onlyWildcard = parseRobots(`
+User-agent: *
+Disallow: /*
+`);
+  assert.equal(policyForCrawler(onlyWildcard, 'Googlebot', '/').allowed, false);
+
+  const fish = parseRobots(`
+User-agent: *
+Allow: /fish
+Disallow: /fish*
+`);
+  assert.equal(policyForCrawler(fish, 'Bingbot', '/fish').allowed, true);
+});
+
+test('bracketed JSON-LD placeholders fail the gate', t => {
+  for (const placeholder of ['{{PAGE_NAME}}', '[FILL NAME]']) {
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-jsonld-ph-'));
+    t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+    fs.cpSync(path.join(fixtures, 'passing'), cwd, { recursive: true });
+    const page = path.join(cwd, 'site', 'index.html');
+    fs.writeFileSync(page, fs.readFileSync(page, 'utf8').replaceAll('Field notes for a quiet walk', placeholder));
+    const report = summary(cwd, 1);
+    assert.equal(report.status, 'FAIL');
+    assert.equal(report.checks.find(check => check.name === 'jsonld').status, 'FAIL');
+    assert.ok(report.issues.some(issue => issue.code === 'jsonld-placeholder'), placeholder);
+  }
+
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-jsonld-todo-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  fs.cpSync(path.join(fixtures, 'passing'), cwd, { recursive: true });
+  const page = path.join(cwd, 'site', 'index.html');
+  fs.writeFileSync(page, fs.readFileSync(page, 'utf8').replaceAll('Field notes for a quiet walk', 'TODO'));
+  const report = summary(cwd, 1);
+  assert.ok(report.issues.some(issue => issue.code === 'jsonld-placeholder'));
+});
+
+test('meta robots content is read independently of attribute order', t => {
+  const reversed = parseHead('<html><head><meta content="noindex" name="robots"><title>x</title></head></html>');
+  const forward = parseHead('<html><head><meta name="robots" content="noindex"><title>x</title></head></html>');
+  assert.equal(reversed.robots, 'noindex');
+  assert.equal(forward.robots, 'noindex');
+
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-noindex-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  fs.cpSync(path.join(fixtures, 'passing'), cwd, { recursive: true });
+  fs.writeFileSync(path.join(cwd, 'site', 'draft.html'), `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Unlisted draft</title>
+  <meta content="noindex" name="robots">
+  <meta name="description" content="A draft page that must stay out of the sitemap.">
+</head>
+<body><main><p>Draft copy that is intentionally unpublished.</p></main></body>
+</html>
+`);
+  const report = summary(cwd, 0);
+  assert.equal(report.status, 'PASS');
+  assert.equal(report.pages, 3);
+  assert.ok(!report.issues.some(issue => issue.code === 'canonical-missing' || issue.code === 'page-not-in-sitemap'));
+});
+
+test('reusable workflow accepts caller-built sites through artifact-name or build-command', () => {
+  const workflow = fs.readFileSync(path.join(root, '.github', 'workflows', 'release-gate.yml'), 'utf8');
+  const docs = fs.readFileSync(path.join(root, 'docs', 'RELEASE-GATE.md'), 'utf8');
+  const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
+  assert.match(workflow, /artifact-name:/);
+  assert.match(workflow, /build-command:/);
+  assert.match(workflow, /actions\/download-artifact@v4/);
+  assert.match(workflow, /inputs\.artifact-name != ''/);
+  assert.match(workflow, /path: \$\{\{ inputs\.site-dir \}\}/);
+  assert.match(workflow, /inputs\.build-command != ''/);
+  assert.match(workflow, /run: \$\{\{ inputs\.build-command \}\}/);
+  assert.match(docs, /artifact-name: site-dist/);
+  assert.match(docs, /build-command: npm ci && npm run build/);
+  assert.match(docs, /actions\/upload-artifact@v4/);
+  assert.match(readme, /artifact-name: site-dist/);
 });
 
 test('live CLI keeps policy and probe results in the JSON summary', async t => {

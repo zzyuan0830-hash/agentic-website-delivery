@@ -3,20 +3,25 @@ import { attr, decode } from '../../qa/lib/qa-config.mjs';
 
 export { attr, decode };
 
+function namedMetaContent(head, metaName) {
+  for (const [tag] of head.matchAll(/<meta\b[^>]*>/gi)) {
+    if (attr(tag, 'name').toLowerCase() === metaName.toLowerCase()) {
+      return decode(attr(tag, 'content'));
+    }
+  }
+  return '';
+}
+
 export function parseHead(html) {
   const headEnd = html.search(/<\/head>/i);
   const head = headEnd >= 0 ? html.slice(0, headEnd) : html;
   const links = [...head.matchAll(/<link\b[^>]*>/gi)].map(m => m[0]);
   const title = ((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '').replace(/\s+/g, ' ').trim();
-  const description = attr(
-    (head.match(/<meta\b[^>]*name=["']description["'][^>]*>/i) || [''])[0],
-    'content',
-  );
   return {
     htmlLang: (html.match(/<html\b[^>]*\blang\s*=\s*["']([^"']+)["']/i) || [])[1] || '',
     title: decode(title),
-    description: decode(description),
-    robots: (head.match(/<meta\b[^>]*name=["']robots["'][^>]*content=["']([^"']*)["']/i) || [])[1] || '',
+    description: namedMetaContent(head, 'description'),
+    robots: namedMetaContent(head, 'robots'),
     canonical: links.filter(t => /\brel\s*=\s*["']canonical["']/i.test(t)).map(t => decode(attr(t, 'href'))),
     alternates: links
       .filter(t => /\brel\s*=\s*["']alternate["']/i.test(t) && /\bhreflang\s*=/i.test(t))
