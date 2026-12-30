@@ -89,15 +89,6 @@ function normalizeAgentToken(token) {
   return token.trim().toLowerCase().replace(/\/.*$/, '').replace(/\*+$/, '');
 }
 
-function agentMatches(token, crawlerName) {
-  const agent = normalizeAgentToken(token);
-  if (!agent || agent === '*') return agent === '*';
-  const name = crawlerName.toLowerCase();
-  // A crawler matches a token only when its own name equals or extends that token.
-  // Distinct longer tokens such as Googlebot-Image must not apply to Googlebot.
-  return name === agent || name.startsWith(agent);
-}
-
 function isWildcardGroup(group) {
   return group.agents.some(agent => agent.trim() === '*');
 }
@@ -110,24 +101,14 @@ function combineGroups(groups) {
 }
 
 export function groupForCrawler(parsed, crawlerName) {
-  const matchingTokens = [];
-  for (const group of parsed.groups) {
-    for (const agent of group.agents) {
-      if (agent.trim() === '*') continue;
-      if (agentMatches(agent, crawlerName)) matchingTokens.push(normalizeAgentToken(agent));
-    }
-  }
-  if (matchingTokens.length) {
-    const winningLength = Math.max(...matchingTokens.map(token => token.length));
-    const winning = new Set(matchingTokens.filter(token => token.length === winningLength));
-    const specific = parsed.groups.filter(group =>
-      group.agents.some(agent => winning.has(normalizeAgentToken(agent))),
-    );
+  // Match complete product tokens so "Google" cannot control "Googlebot".
+  const name = normalizeAgentToken(crawlerName);
+  const matches = agent => name !== '' && normalizeAgentToken(agent) === name;
+  const specific = parsed.groups.filter(group => group.agents.some(matches));
+  if (specific.length) {
     return {
       group: combineGroups(specific),
-      matched: [...new Set(specific.flatMap(group =>
-        group.agents.filter(agent => winning.has(normalizeAgentToken(agent))),
-      ))],
+      matched: [...new Set(specific.flatMap(group => group.agents.filter(matches)))],
     };
   }
   const wildcard = parsed.groups.filter(isWildcardGroup);

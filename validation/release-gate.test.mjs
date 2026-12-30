@@ -301,6 +301,33 @@ Disallow: /
   assert.equal(policyForCrawler(repeated, 'Googlebot', '/public/').allowed, true);
 });
 
+test('a shorter unrelated token does not override the wildcard group', () => {
+  for (const [name, shorter] of [['Googlebot', 'Google'], ['GPTBot', 'GPT'], ['Applebot', 'Apple']]) {
+    const parsed = parseRobots(`User-agent: ${shorter}\nDisallow: /\nUser-agent: *\nAllow: /`);
+    const policy = policyForCrawler(parsed, name);
+    assert.equal(policy.matchedGroup, '*', name);
+    assert.equal(policy.allowed, true, name);
+  }
+});
+
+test('combine only matching product tokens across versions and case variants', () => {
+  const parsed = parseRobots(`
+User-agent: Google
+Disallow: /
+
+User-agent: Googlebot/2.1
+Disallow: /private/
+
+User-agent: Bingbot
+User-agent: GOOGLEBOT*
+Disallow: /archive/
+`);
+  assert.equal(policyForCrawler(parsed, 'Googlebot').allowed, true);
+  assert.equal(policyForCrawler(parsed, 'googlebot', '/private/x').allowed, false);
+  assert.equal(policyForCrawler(parsed, 'Googlebot/2.1', '/archive/x').allowed, false);
+  assert.equal(policyForCrawler(parsed, 'Googlebot', '/archive/x').matchedGroup.includes('Bingbot'), false);
+});
+
 test('robots.txt ignores trailing unanchored wildcards when comparing rule specificity', () => {
   assert.equal(robotsRuleSpecificity('/*'), robotsRuleSpecificity('/'));
   assert.equal(robotsRuleSpecificity('/fish*'), robotsRuleSpecificity('/fish'));
